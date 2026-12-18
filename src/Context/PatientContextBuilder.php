@@ -1341,9 +1341,13 @@ class PatientContextBuilder
         if ($encounterId !== null && $encounterId > 0 && class_exists(VitalsService::class)) {
             try {
                 $service = new VitalsService();
-                $v = $service->getVitalsForPatientEncounter($encounterId);
+                $v = $service->getVitalsForPatientEncounter($pid, $encounterId);
                 if (!empty($v) && is_array($v)) {
-                    return $this->formatVitalRow($v);
+                    $row = isset($v[0]) && is_array($v[0]) ? $v[0] : $v;
+                    $formatted = $this->formatVitalRow($row);
+                    if ($formatted !== '') {
+                        return $formatted;
+                    }
                 }
             } catch (\Throwable) {
                 // fallback to direct SQL
@@ -1397,6 +1401,10 @@ class PatientContextBuilder
         $header  = $dateStr !== ''
             ? '### ' . xl('RECENT VITAL SIGNS') . " ({$dateStr})\n"
             : '### ' . xl('RECENT VITAL SIGNS') . "\n";
+
+        if ($dateStr !== '') {
+            array_unshift($parts, xl('Date') . ": {$dateStr}");
+        }
 
         return $header . "- " . implode(', ', $parts) . "\n";
     }
