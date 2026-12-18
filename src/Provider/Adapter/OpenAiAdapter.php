@@ -27,7 +27,7 @@ use OpenEMR\Modules\AiAssistant\Provider\ProviderResponse;
 
 class OpenAiAdapter extends AbstractProviderAdapter
 {
-    private string $baseUrl;
+    protected string $baseUrl;
 
     public function __construct(
         string $apiKey,
@@ -39,7 +39,7 @@ class OpenAiAdapter extends AbstractProviderAdapter
         bool $allowPrivate = false
     ) {
         parent::__construct($apiKey, $model ?: 'gpt-4o', $temperature, $maxTokens, $timeoutSec);
-        $this->baseUrl = self::validateBaseUrl($baseUrl ?: 'https://api.openai.com/v1', $allowPrivate);
+        $this->baseUrl = static::validateBaseUrl($baseUrl ?: 'https://api.openai.com/v1', $allowPrivate);
     }
 
     public function getProviderName(): string
@@ -85,9 +85,11 @@ class OpenAiAdapter extends AbstractProviderAdapter
         $url = $this->baseUrl . '/chat/completions';
 
         $headers = [
-            'Content-Type'  => 'application/json',
-            'Authorization' => 'Bearer ' . $this->apiKey,
+            'Content-Type' => 'application/json',
         ];
+        if ($this->apiKey !== '') {
+            $headers['Authorization'] = 'Bearer ' . $this->apiKey;
+        }
 
         $requestTimeout = (int) ($options['timeout'] ?? $this->timeoutSec);
         $resp = $this->executeRequest($url, 'POST', $headers, json_encode($payload), $requestTimeout);
@@ -157,9 +159,10 @@ class OpenAiAdapter extends AbstractProviderAdapter
         $start = microtime(true);
         $url   = $this->baseUrl . '/models';
 
-        $headers = [
-            'Authorization' => 'Bearer ' . $this->apiKey,
-        ];
+        $headers = [];
+        if ($this->apiKey !== '') {
+            $headers['Authorization'] = 'Bearer ' . $this->apiKey;
+        }
 
         try {
             $resp = $this->executeRequest($url, 'GET', $headers, null, 10);

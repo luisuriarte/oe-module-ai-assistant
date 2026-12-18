@@ -37,7 +37,9 @@ use OpenEMR\Modules\AiAssistant\Provider\Adapter\AbstractProviderAdapter;
 use OpenEMR\Modules\AiAssistant\Provider\Adapter\AnthropicAdapter;
 use OpenEMR\Modules\AiAssistant\Provider\Adapter\GeminiAdapter;
 use OpenEMR\Modules\AiAssistant\Provider\Adapter\GrokAdapter;
+use OpenEMR\Modules\AiAssistant\Provider\Adapter\MockAdapter;
 use OpenEMR\Modules\AiAssistant\Provider\Adapter\OpenAiAdapter;
+use OpenEMR\Modules\AiAssistant\Provider\Adapter\OpenAiCompatibleAdapter;
 use OpenEMR\Modules\AiAssistant\Provider\Adapter\ZaiAdapter;
 use OpenEMR\Modules\AiAssistant\Provider\Exception\ProviderAuthenticationException;
 use OpenEMR\Modules\AiAssistant\Provider\Exception\ProviderException;
@@ -46,6 +48,24 @@ use OpenEMR\Modules\AiAssistant\Provider\Exception\ProviderRateLimitException;
 use OpenEMR\Modules\AiAssistant\Provider\Exception\ProviderSafetyBlockException;
 
 class TestableOpenAiAdapter extends OpenAiAdapter
+{
+    public array $lastExecuted = [];
+    public ?array $mockResponse = null;
+
+    protected function executeRequest(string $url, string $method = 'POST', array $headers = [], ?string $jsonBody = null, ?int $customTimeout = null): array
+    {
+        $this->lastExecuted = ['url' => $url, 'method' => $method, 'headers' => $headers, 'body' => $jsonBody, 'timeout' => $customTimeout];
+        if ($this->mockResponse !== null) {
+            if (isset($this->mockResponse['exception'])) {
+                throw $this->mockResponse['exception'];
+            }
+            return $this->mockResponse;
+        }
+        return ['statusCode' => 200, 'body' => '{}', 'headers' => []];
+    }
+}
+
+class TestableOpenAiCompatibleAdapter extends OpenAiCompatibleAdapter
 {
     public array $lastExecuted = [];
     public ?array $mockResponse = null;
@@ -187,6 +207,8 @@ class ProviderSimulationRunner
         $this->testUniformExceptions();
         $this->testTimeoutForwarding();
         $this->testHttpRetryPolicy();
+        $this->testOpenAiCompatibleSimulation();
+        $this->testMockSimulation();
 
         echo "\n===================================================\n";
         echo "Results: {$this->passed} passed, {$this->failed} failed.\n";
@@ -772,6 +794,72 @@ class ProviderSimulationRunner
         $this->assert('Retry: 429 is not retried', $ok(429, 1) === false);
         $this->assert('Retry: 401 is not retried', $ok(401, 1) === false);
         $this->assert('Retry: 200 is not retried', $ok(200, 1) === false);
+    }
+
+    private function testOpenAiCompatibleSimulation(): void
+    {
+        // 1. Default configuration (Ollama on Docker network, qwen2.5:0.5b, no API key, 60s timeout, allowRemote=false)
+        $adapter = new TestableOpenAiCompatibleAdapter();
+        $adapter->mockResponse = [
+            'statusCode' => 200,
+            'body'       => json_encode([
+                'choices' => [['message' => ['content' => 'Hola, funciono correctamente.'], 'finish_reason' => 'stop']],
+                'usage'   => ['prompt_tokens' => 12, 'completion_tokens' => 6],
+            ]),
+            'headers'    => [],
+        ];
+        $resp = $adapter->generate([['role' => 'user', 'content' => 'Hola']]);
+        $this->assert('OpenAiCompatible: Provider identifier is openai_compatible', $adapter->getProviderName() === 'openai_compatible');
+        $this->assert('OpenAiCompatible: Default URL targets http://ollama:11434/v1/chat/completions', ($adapter->lastExecuted['url'] ?? '') === 'http://ollama:11434/v1/chat/completions');
+        $this->assert('OpenAiCompatible: Default timeout is 60s', ($adapter->lastExecuted['timeout'] ?? 0) === 60);
+        $payload = json_decode((string) ($adapter->lastExecuted['body'] ?? '{}'), true);
+        $this->assert('OpenAiCompatible: Default model is qwen2.5:0.5b', ($payload['model'] ?? '') === 'qwen2.5:0.5b');
+        $this->assert('OpenAiCompatible: Optional API key omits Authorization header when empty', !isset($adapter->lastExecuted['headers']['Authorization']));
+        $this->assert('OpenAiCompatible: Extracted response text matches', $resp->text === 'Hola, funciono correctamente.');
+
+        // 2. Optional API key is sent as Bearer header when provided
+        $adapterWithKey = new TestableOpenAiCompatibleAdapter('opt-key-123');
+        $adapterWithKey->mockResponse = $adapter->mockResponse;
+        $adapterWithKey->generate([['role' => 'user', 'content' => 'Hola']]);
+        $this->assert('OpenAiCompatible: Optional API key sends Bearer header when set', ($adapterWithKey->lastExecuted['headers']['Authorization'] ?? '') === 'Bearer opt-key-123');
+
+        // 3. Remote endpoints blocked when allowRemote is false
+        try {
+            OpenAiCompatibleAdapter::validateBaseUrl('https://api.example.com/v1', false);
+            $this->assert('OpenAiCompatible: Remote endpoint rejected when allowRemote=false', false, 'Should reject remote host');
+        } catch (\InvalidArgumentException $e) {
+            $this->assert('OpenAiCompatible: Remote endpoint rejected when allowRemote=false', true);
+        }
+
+        // 4. Remote HTTPS endpoint allowed when allowRemote is true
+        $remoteUrl = OpenAiCompatibleAdapter::validateBaseUrl('https://api.example.com/v1/', true);
+        $this->assert('OpenAiCompatible: Remote HTTPS endpoint allowed when allowRemote=true', $remoteUrl === 'https://api.example.com/v1');
+
+        // 5. Cloud metadata IP always blocked even when allowRemote is true
+        try {
+            OpenAiCompatibleAdapter::validateBaseUrl('http://169.254.169.254/v1', true);
+            $this->assert('OpenAiCompatible: Metadata IP blocked even when allowRemote=true', false, 'Should block metadata IP');
+        } catch (\InvalidArgumentException $e) {
+            $this->assert('OpenAiCompatible: Metadata IP blocked even when allowRemote=true', true);
+        }
+    }
+
+    private function testMockSimulation(): void
+    {
+        $mock = new MockAdapter();
+        $this->assert('Mock: Provider identifier is mock', $mock->getProviderName() === 'mock');
+        $probe = $mock->testConnection();
+        $this->assert('Mock: testConnection succeeds offline', ($probe['ok'] ?? false) === true && ($probe['status_code'] ?? 0) === 200);
+
+        $chatResp = $mock->generate([['role' => 'user', 'content' => 'Hello']]);
+        $this->assert('Mock: Chat response returns non-empty text', $chatResp->text !== '' && $chatResp->getTotalTokens() > 0);
+
+        $soapResp = $mock->generate([['role' => 'system', 'content' => 'Return JSON with keys "subjective", "objective", "assessment", "plan".']]);
+        $decoded = json_decode($soapResp->text, true);
+        $this->assert(
+            'Mock: SOAP prompt returns valid 4-key JSON',
+            is_array($decoded) && isset($decoded['subjective'], $decoded['objective'], $decoded['assessment'], $decoded['plan'])
+        );
     }
 }
 

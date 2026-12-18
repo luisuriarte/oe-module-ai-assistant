@@ -278,12 +278,14 @@ class SettingsController
 
         // Save each expected key from POST, skipping encrypted keys if blank
         // (blank = "do not change existing key")
-        $encryptedKeys = ['openai_api_key', 'anthropic_api_key', 'gemini_api_key', 'grok_api_key', 'zai_api_key'];
+        $encryptedKeys = ['openai_compatible_api_key', 'openai_api_key', 'anthropic_api_key', 'gemini_api_key', 'grok_api_key', 'zai_api_key'];
 
         // Free-text prompt settings: sanitized on write and bounded in length. A value
         // over the limit is not saved (the other settings still are).
         $promptSettingKeys = [
             'soap_section_guidance',
+            'openai_compatible_prompt_extra',
+            'mock_prompt_extra',
             'openai_prompt_extra',
             'anthropic_prompt_extra',
             'gemini_prompt_extra',
@@ -371,6 +373,7 @@ class SettingsController
 
         // Encrypted key status (show "Key saved" instead of the key value)
         $keyStatus = [
+            'openai_compatible_api_key' => $this->settings->hasEncryptedValue('openai_compatible_api_key'),
             'openai_api_key'    => $this->settings->hasEncryptedValue('openai_api_key'),
             'anthropic_api_key' => $this->settings->hasEncryptedValue('anthropic_api_key'),
             'gemini_api_key'    => $this->settings->hasEncryptedValue('gemini_api_key'),

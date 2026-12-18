@@ -19,7 +19,9 @@ use InvalidArgumentException;
 use OpenEMR\Modules\AiAssistant\Provider\Adapter\AnthropicAdapter;
 use OpenEMR\Modules\AiAssistant\Provider\Adapter\GeminiAdapter;
 use OpenEMR\Modules\AiAssistant\Provider\Adapter\GrokAdapter;
+use OpenEMR\Modules\AiAssistant\Provider\Adapter\MockAdapter;
 use OpenEMR\Modules\AiAssistant\Provider\Adapter\OpenAiAdapter;
+use OpenEMR\Modules\AiAssistant\Provider\Adapter\OpenAiCompatibleAdapter;
 use OpenEMR\Modules\AiAssistant\Provider\Adapter\ZaiAdapter;
 use OpenEMR\Modules\AiAssistant\Provider\Exception\ProviderAuthenticationException;
 use OpenEMR\Modules\AiAssistant\Settings\SettingsManager;
@@ -36,7 +38,7 @@ class ProviderFactory
     /**
      * Creates an adapter instance for the given provider (or active provider if null).
      *
-     * @param string|null $provider 'openai', 'anthropic', 'gemini', 'grok', 'zai'
+     * @param string|null $provider 'openai_compatible', 'mock', 'openai', 'anthropic', 'gemini', 'grok', 'zai'
      * @param string|null $overrideKey Optional override key (e.g. from test form)
      * @return AiProviderInterface
      * @throws ProviderAuthenticationException
@@ -45,6 +47,30 @@ class ProviderFactory
     public function create(?string $provider = null, ?string $overrideKey = null): AiProviderInterface
     {
         $targetProvider = strtolower(trim($provider ?: $this->settings->getActiveProvider()));
+
+        if ($targetProvider === 'mock') {
+            return new MockAdapter(
+                model: (string) $this->settings->get('mock_model', MockAdapter::DEFAULT_MODEL),
+            );
+        }
+
+        if ($targetProvider === 'openai_compatible') {
+            $apiKey = $overrideKey !== null && trim($overrideKey) !== ''
+                ? trim($overrideKey)
+                : (string) $this->settings->get('openai_compatible_api_key', '');
+
+            $allowRemote = ((int) $this->settings->get('openai_compatible_allow_remote', 0)) === 1;
+
+            return new OpenAiCompatibleAdapter(
+                apiKey: $apiKey,
+                model: (string) $this->settings->get('openai_compatible_model', OpenAiCompatibleAdapter::DEFAULT_MODEL),
+                temperature: (float) $this->settings->get('openai_compatible_temperature', 0.2),
+                maxTokens: (int) $this->settings->get('openai_compatible_max_tokens', 2048),
+                baseUrl: (string) $this->settings->get('openai_compatible_base_url', OpenAiCompatibleAdapter::DEFAULT_BASE_URL),
+                timeoutSec: (int) $this->settings->get('openai_compatible_timeout', OpenAiCompatibleAdapter::DEFAULT_TIMEOUT_SEC),
+                allowRemote: $allowRemote,
+            );
+        }
 
         $keyMap = [
             'openai'    => 'openai_api_key',

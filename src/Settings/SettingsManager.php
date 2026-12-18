@@ -29,6 +29,7 @@ class SettingsManager
      * These are NEVER returned to the browser.
      */
     private const ENCRYPTED_KEYS = [
+        'openai_compatible_api_key',
         'openai_api_key',
         'anthropic_api_key',
         'gemini_api_key',
@@ -155,11 +156,11 @@ class SettingsManager
     }
 
     /**
-     * Returns the configured active provider name (e.g. 'openai', 'anthropic', 'gemini', 'grok', 'zai').
+     * Returns the configured active provider name (e.g. 'openai_compatible', 'mock', 'openai', 'anthropic', 'gemini', 'grok', 'zai').
      */
     public function getActiveProvider(): string
     {
-        return $this->get('active_provider', 'openai');
+        return $this->get('active_provider', 'openai_compatible');
     }
 
     /**
@@ -206,10 +207,22 @@ class SettingsManager
             'whisper_max_audio_sec'  => '180',  // 3 minutes (default per spec)
 
             // Provider
-            'active_provider'              => 'openai',
+            'active_provider'              => 'openai_compatible',
             'provider_allow_private_hosts' => '0',
 
-            // OpenAI-compatible
+            // OpenAI-compatible (Ollama / local or custom endpoint)
+            'openai_compatible_base_url'     => 'http://ollama:11434/v1',
+            'openai_compatible_model'        => 'qwen2.5:0.5b',
+            'openai_compatible_temperature'  => '0.2',
+            'openai_compatible_max_tokens'   => '2048',
+            'openai_compatible_timeout'      => '60',
+            'openai_compatible_allow_remote' => '0',
+            'openai_compatible_api_key'      => '',   // optional, encrypted
+
+            // Mock provider (offline testing)
+            'mock_model'                     => 'mock-clinical-v1',
+
+            // OpenAI-compatible (cloud OpenAI)
             'openai_base_url'        => 'https://api.openai.com/v1',
             'openai_model'           => 'gpt-4o',
             'openai_temperature'     => '0.2',
@@ -257,8 +270,10 @@ class SettingsManager
             // SoapDraftGenerator::DEFAULT_SECTION_GUIDANCE constant is used. Each
             // <provider>_prompt_extra is appended (subordinate to the safety rules)
             // only for the matching active_provider.
-            'soap_section_guidance'  => '',
-            'openai_prompt_extra'    => '',
+            'soap_section_guidance'          => '',
+            'openai_compatible_prompt_extra' => '',
+            'mock_prompt_extra'              => '',
+            'openai_prompt_extra'            => '',
             'anthropic_prompt_extra' => '',
             'gemini_prompt_extra'    => '',
             'grok_prompt_extra'      => '',

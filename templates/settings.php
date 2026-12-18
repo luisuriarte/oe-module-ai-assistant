@@ -183,9 +183,17 @@ use OpenEMR\Core\Header;
                 <div class="form-group">
                     <label for="active_provider"><strong><?php echo xlt('Active Provider'); ?></strong></label>
                     <select class="form-control w-auto" id="active_provider" name="active_provider">
-                        <?php foreach (['openai' => 'OpenAI-compatible', 'anthropic' => 'Anthropic', 'gemini' => 'Google Gemini', 'grok' => 'Grok (xAI)', 'zai' => 'Z.ai (GLM)'] as $val => $label): ?>
+                        <?php foreach ([
+                            'openai_compatible' => 'OpenAI-compatible (Ollama / Local)',
+                            'mock'              => 'Mock (Offline Testing)',
+                            'openai'            => 'OpenAI (Cloud)',
+                            'anthropic'         => 'Anthropic',
+                            'gemini'            => 'Google Gemini',
+                            'grok'              => 'Grok (xAI)',
+                            'zai'               => 'Z.ai (GLM)',
+                        ] as $val => $label): ?>
                         <option value="<?php echo attr($val); ?>"
-                            <?php echo ($current['active_provider'] ?? 'openai') === $val ? 'selected' : ''; ?>>
+                            <?php echo ($current['active_provider'] ?? 'openai_compatible') === $val ? 'selected' : ''; ?>>
                             <?php echo text($label); ?>
                         </option>
                         <?php endforeach; ?>
@@ -198,7 +206,96 @@ use OpenEMR\Core\Header;
                     <?php echo xlt('Free-tier API keys (such as Google AI Studio free tier) may allow the provider to review or use submitted content for model training. Free-tier keys must NEVER be used with real patient data. Use only paid/HIPAA/BAA enterprise tiers in production.'); ?>
                 </div>
 
-                <!-- OpenAI-compatible -->
+                <!-- OpenAI-compatible (Ollama / Local / Custom) -->
+                <fieldset class="border p-2 mb-3 provider-fields" id="fields-openai_compatible">
+                    <legend class="w-auto px-2"><?php echo xlt('OpenAI-compatible (Ollama / Local)'); ?></legend>
+                    <div class="row">
+                        <div class="col-md-5 form-group">
+                            <label><?php echo xlt('Base URL'); ?></label>
+                            <input type="url" class="form-control" name="openai_compatible_base_url"
+                                   value="<?php echo attr($current['openai_compatible_base_url'] ?? 'http://ollama:11434/v1'); ?>">
+                        </div>
+                        <div class="col-md-3 form-group">
+                            <label><?php echo xlt('Model'); ?></label>
+                            <input type="text" class="form-control" name="openai_compatible_model"
+                                   value="<?php echo attr($current['openai_compatible_model'] ?? 'qwen2.5:0.5b'); ?>">
+                        </div>
+                        <div class="col-md-2 form-group">
+                            <label><?php echo xlt('Timeout (s)'); ?></label>
+                            <input type="number" min="5" max="300" class="form-control" name="openai_compatible_timeout"
+                                   value="<?php echo attr($current['openai_compatible_timeout'] ?? '60'); ?>">
+                        </div>
+                        <div class="col-md-2 form-group">
+                            <label><?php echo xlt('Temperature'); ?></label>
+                            <input type="number" step="0.1" min="0" max="2" class="form-control" name="openai_compatible_temperature"
+                                   value="<?php echo attr($current['openai_compatible_temperature'] ?? '0.2'); ?>">
+                        </div>
+                        <div class="col-md-2 form-group">
+                            <label><?php echo xlt('Max tokens'); ?></label>
+                            <input type="number" min="256" max="16384" class="form-control" name="openai_compatible_max_tokens"
+                                   value="<?php echo attr($current['openai_compatible_max_tokens'] ?? '2048'); ?>">
+                        </div>
+                        <div class="col-md-6 form-group">
+                            <label>
+                                <?php echo xlt('API Key (optional)'); ?>
+                                <?php if (!empty($keyStatus['openai_compatible_api_key'])): ?>
+                                <span class="key-saved-badge"><?php echo xlt('Key saved'); ?></span>
+                                <?php endif; ?>
+                            </label>
+                            <input type="password" class="form-control" name="openai_compatible_api_key"
+                                   placeholder="<?php echo attr(!empty($keyStatus['openai_compatible_api_key']) ? xlt('Leave blank to keep existing key') : xlt('Optional (leave blank for local Ollama)')); ?>"
+                                   autocomplete="new-password">
+                            <small class="form-text text-muted"><?php echo xlt('Optional; stored encrypted. Never stored in logs or sent to the browser.'); ?></small>
+                        </div>
+                        <div class="col-12 form-group">
+                            <input type="hidden" name="openai_compatible_allow_remote" value="0">
+                            <div class="form-check">
+                                <input class="form-check-input" type="checkbox" id="openai_compatible_allow_remote"
+                                       name="openai_compatible_allow_remote" value="1"
+                                       <?php echo ($current['openai_compatible_allow_remote'] ?? '0') === '1' ? 'checked' : ''; ?>>
+                                <label class="form-check-label" for="openai_compatible_allow_remote">
+                                    <?php echo xlt('Allow remote endpoints (off by default — when off, only local/Docker/private hosts like http://ollama:11434/v1 are permitted)'); ?>
+                                </label>
+                            </div>
+                        </div>
+                    </div>
+                    <div class="form-group">
+                        <label for="openai_compatible_prompt_extra"><?php echo xlt('Additional instructions for this provider (optional)'); ?></label>
+                        <textarea class="form-control" id="openai_compatible_prompt_extra" name="openai_compatible_prompt_extra" rows="2" maxlength="2000"><?php echo text($current['openai_compatible_prompt_extra'] ?? ''); ?></textarea>
+                        <small class="form-text text-muted">
+                            <?php echo xlt('Appended after the section content guidance. These instructions never override the clinical safety rules.'); ?>
+                        </small>
+                    </div>
+                    <button type="button" class="btn btn-sm btn-outline-secondary btn-test-provider" data-provider="openai_compatible">
+                        <?php echo xlt('Test OpenAI-compatible Connection'); ?>
+                    </button>
+                    <span class="provider-test-result ml-2" data-provider="openai_compatible"></span>
+                </fieldset>
+
+                <!-- Mock (Offline Testing) -->
+                <fieldset class="border p-2 mb-3 provider-fields" id="fields-mock">
+                    <legend class="w-auto px-2"><?php echo xlt('Mock (Offline Testing)'); ?></legend>
+                    <div class="row">
+                        <div class="col-md-4 form-group">
+                            <label><?php echo xlt('Model'); ?></label>
+                            <input type="text" class="form-control" name="mock_model"
+                                   value="<?php echo attr($current['mock_model'] ?? 'mock-clinical-v1'); ?>">
+                        </div>
+                    </div>
+                    <div class="form-group">
+                        <label for="mock_prompt_extra"><?php echo xlt('Additional instructions for this provider (optional)'); ?></label>
+                        <textarea class="form-control" id="mock_prompt_extra" name="mock_prompt_extra" rows="2" maxlength="2000"><?php echo text($current['mock_prompt_extra'] ?? ''); ?></textarea>
+                        <small class="form-text text-muted">
+                            <?php echo xlt('Appended after the section content guidance. These instructions never override the clinical safety rules.'); ?>
+                        </small>
+                    </div>
+                    <button type="button" class="btn btn-sm btn-outline-secondary btn-test-provider" data-provider="mock">
+                        <?php echo xlt('Test Mock Connection'); ?>
+                    </button>
+                    <span class="provider-test-result ml-2" data-provider="mock"></span>
+                </fieldset>
+
+                <!-- OpenAI-compatible (Cloud) -->
                 <fieldset class="border p-2 mb-3 provider-fields" id="fields-openai">
                     <legend class="w-auto px-2"><?php echo xlt('OpenAI-compatible'); ?></legend>
                     <div class="row">
@@ -646,8 +743,10 @@ use OpenEMR\Core\Header;
                 <div class="col-md-3 form-group">
                     <label for="test_prompt_provider"><strong><?php echo xlt('Provider'); ?></strong></label>
                     <select class="form-control" id="test_prompt_provider">
+                        <option value="openai_compatible" <?php echo ($current['active_provider'] ?? 'openai_compatible') === 'openai_compatible' ? 'selected' : ''; ?>>OpenAI-compatible (Ollama / Local)</option>
+                        <option value="mock" <?php echo ($current['active_provider'] ?? '') === 'mock' ? 'selected' : ''; ?>>Mock (Offline Testing)</option>
                         <option value="gemini" <?php echo ($current['active_provider'] ?? '') === 'gemini' ? 'selected' : ''; ?>>Google Gemini</option>
-                        <option value="openai" <?php echo ($current['active_provider'] ?? '') === 'openai' ? 'selected' : ''; ?>>OpenAI-compatible</option>
+                        <option value="openai" <?php echo ($current['active_provider'] ?? '') === 'openai' ? 'selected' : ''; ?>>OpenAI (Cloud)</option>
                         <option value="anthropic" <?php echo ($current['active_provider'] ?? '') === 'anthropic' ? 'selected' : ''; ?>>Anthropic</option>
                         <option value="grok" <?php echo ($current['active_provider'] ?? '') === 'grok' ? 'selected' : ''; ?>>Grok (xAI)</option>
                         <option value="zai" <?php echo ($current['active_provider'] ?? '') === 'zai' ? 'selected' : ''; ?>>Z.ai (GLM)</option>
@@ -725,7 +824,7 @@ use OpenEMR\Core\Header;
     // 1. Show/hide provider fieldsets based on active provider selection
     const select = document.getElementById('active_provider');
     function toggle() {
-        ['openai', 'anthropic', 'gemini', 'grok', 'zai'].forEach(function (p) {
+        ['openai_compatible', 'mock', 'openai', 'anthropic', 'gemini', 'grok', 'zai'].forEach(function (p) {
             const el = document.getElementById('fields-' + p);
             if (el) el.style.display = (select.value === p) ? '' : 'none';
         });
