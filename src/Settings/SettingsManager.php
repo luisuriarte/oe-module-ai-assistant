@@ -211,7 +211,7 @@ class SettingsManager
             'provider_allow_private_hosts' => '0',
 
             // OpenAI-compatible (Ollama / local or custom endpoint)
-            'openai_compatible_base_url'     => 'http://ollama:11434/v1',
+            'openai_compatible_base_url'     => 'http://127.0.0.1:11434/v1',
             'openai_compatible_model'        => 'qwen2.5:0.5b',
             'openai_compatible_temperature'  => '0.2',
             'openai_compatible_max_tokens'   => '2048',

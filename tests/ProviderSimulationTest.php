@@ -810,7 +810,7 @@ class ProviderSimulationRunner
         ];
         $resp = $adapter->generate([['role' => 'user', 'content' => 'Hola']]);
         $this->assert('OpenAiCompatible: Provider identifier is openai_compatible', $adapter->getProviderName() === 'openai_compatible');
-        $this->assert('OpenAiCompatible: Default URL targets http://ollama:11434/v1/chat/completions', ($adapter->lastExecuted['url'] ?? '') === 'http://ollama:11434/v1/chat/completions');
+        $this->assert('OpenAiCompatible: Default URL targets http://127.0.0.1:11434/v1/chat/completions', ($adapter->lastExecuted['url'] ?? '') === 'http://127.0.0.1:11434/v1/chat/completions');
         $this->assert('OpenAiCompatible: Default timeout is 60s', ($adapter->lastExecuted['timeout'] ?? 0) === 60);
         $payload = json_decode((string) ($adapter->lastExecuted['body'] ?? '{}'), true);
         $this->assert('OpenAiCompatible: Default model is qwen2.5:0.5b', ($payload['model'] ?? '') === 'qwen2.5:0.5b');

@@ -4,7 +4,7 @@
  * OpenAiCompatibleAdapter — Adapter for local/self-hosted or custom OpenAI-compatible endpoints (e.g. Ollama).
  *
  * Defaults:
- *   - Base URL: http://ollama:11434/v1
+ *   - Base URL: http://127.0.0.1:11434/v1
  *   - Model: qwen2.5:0.5b
  *   - API key: optional (stored encrypted when provided)
  *   - Timeout: 60 seconds
@@ -24,7 +24,7 @@ use InvalidArgumentException;
 
 class OpenAiCompatibleAdapter extends OpenAiAdapter
 {
-    public const DEFAULT_BASE_URL    = 'http://ollama:11434/v1';
+    public const DEFAULT_BASE_URL    = 'http://127.0.0.1:11434/v1';
     public const DEFAULT_MODEL       = 'qwen2.5:0.5b';
     public const DEFAULT_TIMEOUT_SEC = 60;
 

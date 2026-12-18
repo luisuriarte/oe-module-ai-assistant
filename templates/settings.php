@@ -213,7 +213,7 @@ use OpenEMR\Core\Header;
                         <div class="col-md-5 form-group">
                             <label><?php echo xlt('Base URL'); ?></label>
                             <input type="url" class="form-control" name="openai_compatible_base_url"
-                                   value="<?php echo attr($current['openai_compatible_base_url'] ?? 'http://ollama:11434/v1'); ?>">
+                                   value="<?php echo attr($current['openai_compatible_base_url'] ?? 'http://127.0.0.1:11434/v1'); ?>">
                         </div>
                         <div class="col-md-3 form-group">
                             <label><?php echo xlt('Model'); ?></label>
@@ -254,7 +254,7 @@ use OpenEMR\Core\Header;
                                        name="openai_compatible_allow_remote" value="1"
                                        <?php echo ($current['openai_compatible_allow_remote'] ?? '0') === '1' ? 'checked' : ''; ?>>
                                 <label class="form-check-label" for="openai_compatible_allow_remote">
-                                    <?php echo xlt('Allow remote endpoints (off by default — when off, only local/Docker/private hosts like http://ollama:11434/v1 are permitted)'); ?>
+                                    <?php echo xlt('Allow remote endpoints (off by default — when off, only local/Docker/private hosts like http://127.0.0.1:11434/v1 are permitted)'); ?>
                                 </label>
                             </div>
                         </div>
